@@ -6,7 +6,7 @@ Hotel management and direct booking platform. Each hotel runs its front desk, ra
 
 ![Hotel dashboard](docs/images/hotel-pms-3.webp)
 
-> **This is a showcase repository.** The full source code is private. What is published here is one of the 12 services, Availability, with the shared building blocks it runs on. I can walk through the rest in an interview.
+> **This is a showcase repository.** The full source code is private. What is published here is one feature on each side: the Availability service in C#, its dashboard page in JavaScript, and the sign-in and session part of the guest app in Flutter. I can walk through the rest in an interview.
 
 ## The full platform
 
@@ -38,7 +38,9 @@ flowchart LR
 ```
 src/BuildingBlocks/                   shared by all services: mediator, repositories, outbox, authentication
 src/Services/AvailabilityService/     Api / Application / Domain / Infrastructure
-tests/HotelPMS.Tests/                 unit tests for the published parts
+src/Web/HotelPMS.Dashboard/           JavaScript modules: API layer and the availability calendar page
+mobile/                               Flutter: network layer, session and sign-in
+tests/HotelPMS.Tests/                 unit tests for the .NET parts
 ```
 
 The Availability service keeps the room count for every night, holds rooms while a guest pays, and syncs with other booking channels through iCal.
@@ -53,16 +55,26 @@ The Availability service keeps the room count for every night, holds rooms while
 
 **A small mediator instead of a library.** Commands and queries go through a [Sender](src/BuildingBlocks/BuildingBlocks.Application/Messaging/Sender.cs) with logging, validation and transaction behaviors.
 
+**The dashboard uses JavaScript modules without a framework.** One [API client](src/Web/HotelPMS.Dashboard/wwwroot/js/api/apiClient.js) handles the response envelope, the anti-forgery token, caching and retries, and it repeats reads only, never writes. Pages such as the [availability calendar](src/Web/HotelPMS.Dashboard/wwwroot/js/pages/availability.js) are built on top of it.
+
+**The app renews an expired session once.** When several requests get a 401 together, they share a single refresh and are then repeated. A network fault during the refresh does not sign the guest out. See [AuthInterceptor](mobile/lib/core/network/auth_interceptor.dart) and its [tests](mobile/test/core/auth_interceptor_test.dart).
+
+**The app follows Clean Architecture with Cubit.** Screens talk to use cases, and every repository call returns a [Result](mobile/lib/core/error/result.dart) with a value or a failure, so no exception reaches the screen. See [features/auth](mobile/lib/features/auth).
+
 ## Build and test
 
-Requires the .NET 10 SDK.
-
 ```
-dotnet build HotelPMS.slnx
+# .NET 10 SDK
 dotnet test tests/HotelPMS.Tests
+
+# Node.js 22
+cd src/Web/HotelPMS.Dashboard && npm ci && npm test
+
+# Flutter 3.35 or later
+cd mobile && flutter pub get && flutter test
 ```
 
-The tests need no database. Running the service itself needs SQL Server, RabbitMQ and a `Jwt:Key` in user secrets, and its inventory comes from the Property service, which is not published here.
+The tests need no database. The dashboard and app folders are parts of larger projects, so they are here to be read and tested, not to be started. Running the service itself needs SQL Server, RabbitMQ and a `Jwt:Key` in user secrets, and its inventory comes from the Property service, which is not published here.
 
 Code comments and user messages are in Arabic, the main language of the product.
 

@@ -1,0 +1,7 @@
+{
+  "name": "hotelpms-dashboard-js",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test tests/*.test.js" },
+  "devDependencies": { "axios": "1.23.0" }
+}
